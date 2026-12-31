@@ -1,0 +1,3 @@
+(()=>{const fail=()=>{const h=document.querySelector('[data-boot]')?.parentElement;if(h)h.innerHTML='<div style="text-align:center;padding:25vh 16px"><img src="assets/icon-192.png" width="80" alt="PocketMarket"><h1>This page did not load</h1><p>Check your connection, then try again.</p><p><button class="btn" onclick="location.reload()">Retry</button> <a href="index.html">Return home</a></p></div>'};
+addEventListener('error',e=>{const t=e.target;if(t.tagName==='IMG'&&!t.dataset.fb&&!t.classList.contains('city-logo')){t.dataset.fb=1;t.src='assets/icon-192.png'}else if(t.tagName==='SCRIPT'||t===window)fail()},true);
+addEventListener('unhandledrejection',fail);setTimeout(fail,20000)})();

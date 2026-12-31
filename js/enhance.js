@@ -1,0 +1,8 @@
+let ctx, muted=true; try{muted=localStorage.getItem('cm_sound')!=='1'}catch{}
+const tones={tap:[520],add:[520,780],remove:[420,300],ok:[660,880,1040],error:[240,190]};
+export function sound(k){if(muted||!navigator.userActivation?.hasBeenActive)return;try{ctx??=new AudioContext();ctx.resume();tones[k].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.07;o.frequency.value=f;g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.09);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.1)})}catch{}}
+export function soundSetting(){const m=document.querySelector('main');if(!m||m.querySelector('.pref'))return;m.insertAdjacentHTML('beforeend','<label class="pref"><input type="checkbox"> Interface sounds</label>');const i=m.querySelector('.pref input');i.checked=!muted;i.onchange=()=>{muted=!i.checked;try{localStorage.setItem('cm_sound',i.checked?'1':'0')}catch{}sound('tap')}}
+export function dialog(title,fields=[]){return new Promise(res=>{const d=document.createElement('dialog');d.className='cm-dialog';const f=document.createElement('form');f.method='dialog';const h=document.createElement('h3');h.textContent=title;f.append(h);
+for(const x of fields){const l=document.createElement('label'),i=document.createElement('input');l.textContent=x.label;i.name=x.name;i.value=x.value??'';i.type=x.type||'text';i.required=true;l.append(i);f.append(l)}
+for(const [v,t] of [['cancel','Cancel'],['ok','Confirm']]){const b=document.createElement('button');b.value=v;b.className='btn btn-small';b.textContent=t;b.formNoValidate=v==='cancel';f.append(b)}
+d.append(f);document.body.append(d);d.onclose=()=>{const ok=d.returnValue==='ok';res(ok?Object.fromEntries(new FormData(f)):null);d.remove()};d.showModal()})}

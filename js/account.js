@@ -1,0 +1,47 @@
+const items={overview:'Overview',profile:'My profile',orders:'My orders',track:'Track orders',addresses:'My addresses',wishlist:'Wishlist',reviews:'My reviews',notifications:'Notifications',security:'Security and password',privacy:'Privacy',help:'Help and support'};
+export async function accountPage({db,session,profile,shell,esc,money,toast,wa}){
+const uid=session.user.id;
+shell(`<div class="dash"><details class="dash-nav" ${innerWidth>=800?'open':''}><summary>Account menu</summary>${Object.entries(items).map(([k,v])=>`<a href="account.html#${k}">${v}</a>`).join('')}<button id="logout">Log out</button></details><section class="form-card" id="panel"></section></div>`);
+const box=document.querySelector('#panel'),mine=t=>db.from(t).select(t==='wishlist_items'?'*,products(id,name,price)':'*').eq('user_id',uid);
+const list=(r,row,empty)=>r.error?'<p>Could not load this. <button class="btn" data-retry>Retry</button></p>':r.data.map(row).join('')||`<p>${empty}</p>`;
+const field=(n,l,v='',x='required')=>`<label>${l}<input name="${n}" value="${esc(v)}" ${x}></label>`;
+const order=o=>`<p><b>${esc(o.order_number)}</b> · ${money(o.total_amount)} · ${esc(o.status)}<br><a href="account.html#order-${o.id}">View details</a><br><small>${new Date(o.placed_at).toLocaleDateString('en-IN')}${o.tracking_number?' · '+esc(o.carrier)+' '+esc(o.tracking_number):''}</small></p>`;
+async function show(){const oid=location.hash.startsWith('#order-')?location.hash.slice(7):'',k=oid?'orders':items[location.hash.slice(1)]?location.hash.slice(1):'overview';
+document.querySelectorAll('.dash-nav a').forEach(a=>a.toggleAttribute('aria-current',a.hash==='#'+k));box.innerHTML='<div class="skel"></div><div class="skel"></div><div class="skel"></div>';let h='';
+if(k==='overview')h=`<p>Signed in as ${esc(session.user.email)}</p>`+list(await mine('orders').order('placed_at',{ascending:false}).limit(3),order,'No orders yet.');
+if(oid){const {data:o,error}=await db.from('orders').select('*,order_items(product_name,quantity,unit_price)').eq('user_id',uid).eq('id',oid).maybeSingle();
+const steps=['pending','confirmed','processing','shipped','delivered'],at=steps.indexOf(String(o?.status).toLowerCase());
+h=error?list({error}):!o?'<p>Order not found.</p>':order(o)+(at<0?'':`<ol class="timeline">${steps.map((x,i)=>`<li class="${i<=at?'done':''}">${x}</li>`).join('')}</ol>`)+o.order_items.map(i=>`<p>${esc(i.product_name)} × ${i.quantity} · ${money(i.unit_price*i.quantity)}</p>`).join('');}
+else if(k==='orders')h=list(await mine('orders').order('placed_at',{ascending:false}),order,'No orders yet.');
+if(k==='track')h='<p>Track any order with its number and mobile.</p><a class="btn" href="track.html">Track an order</a>';
+if(k==='profile')h=`<form data-f="profile">${field('full_name','Full name',profile?.full_name||'')}${field('phone','Phone',profile?.phone||'','')}<button class="btn">Save profile</button></form>`;
+if(k==='addresses')h=list(await mine('addresses'),a=>`<p><b>${esc(a.recipient_name)}</b> ${esc(a.phone)}<br>${esc(a.address_line1)}, ${esc(a.city)}, ${esc(a.state)} ${esc(a.postal_code)}<br><button class="btn btn-small" data-del="addresses" data-id="${a.id}">Delete</button> <button class="btn btn-small" data-edit="${esc(JSON.stringify(a))}">Edit</button></p>`,'No saved addresses.')+`<form data-f="address"><h3>Add address</h3>${field('recipient_name','Name')}${field('phone','Phone')}${field('address_line1','Address')}${field('city','City')}${field('state','State')}${field('postal_code','PIN code','','required pattern="[0-9]{6}"')}<button class="btn">Save address</button></form>`;
+if(k==='wishlist')h=list(await mine('wishlist_items'),w=>`<p><a href="product.html?id=${w.products?.id}">${esc(w.products?.name)}</a> · ${money(w.products?.price)} <button class="btn btn-small" data-del="wishlist_items" data-id="${w.id}">Remove</button></p>`,'No saved products.');
+if(k==='reviews')h=list(await mine('reviews'),r=>`<p>${'★'.repeat(r.rating)} <a href="product.html?id=${r.product_id}">${esc(r.title||'Review')}</a> · ${r.is_approved?'Published':'Awaiting approval'}<br>${esc(r.body)}<br><button class="btn btn-small" data-review="${esc(JSON.stringify({id:r.id,title:r.title,body:r.body,rating:r.rating}))}">Edit</button></p>`,'No reviews yet. Open a product to write one.')+`<form data-f="review" hidden><h3>Edit review</h3>${field('rating','Rating (1 to 5)','','type="number" min="1" max="5" required')}${field('title','Title','','')}${field('body','Review')}<button class="btn">Update review</button></form>`;
+if(k==='notifications')h=list(await mine('notifications').order('created_at',{ascending:false}),n=>`<p><b>${esc(n.title)}</b><br>${esc(n.message)}</p>`,'You are all caught up.');
+if(k==='security')h=`<form data-f="password">${field('password','New password','','type="password" required minlength="8" autocomplete="new-password"')}${field('confirm','Repeat new password','','type="password" required autocomplete="new-password"')}<button class="btn">Change password</button></form><form data-f="email">${field('email','New email','','type="email" required')}<button class="btn">Change email</button></form><p><button class="btn btn-outline" data-others>Sign out other devices</button></p>`;
+if(k==='privacy')h='<p>Your profile, orders and addresses are tied to your sign-in. To request deletion of your data, contact support.</p><p><button class="btn" data-export>Download my data</button></p><a href="account.html#help">Contact support</a>';
+if(k==='help')h=`<a class="btn" target="_blank" rel="noopener" href="${wa('Hello PocketMarket, I need support.')}">Chat on WhatsApp</a> <a href="about.html#faq">FAQs</a>`;
+box.innerHTML=`<h1>${items[k]}</h1>${h}`;}
+box.onclick=async e=>{const b=e.target.closest('button');
+if(b?.dataset.review){const x=JSON.parse(b.dataset.review),f=box.querySelector('[data-f=review]');f.hidden=false;f.dataset.id=x.id;for(const i of f.querySelectorAll('input'))i.value=x[i.name]??'';f.scrollIntoView({behavior:'smooth'});}
+if(b?.dataset.edit){const a=JSON.parse(b.dataset.edit),f=box.querySelector('[data-f=address]');f.dataset.id=a.id;for(const i of f.querySelectorAll('input'))i.value=a[i.name]??'';f.querySelector('h3').textContent='Edit address';f.scrollIntoView({behavior:'smooth'});}
+if(b?.hasAttribute('data-others')){const {error}=await db.auth.signOut({scope:'others'});toast(error?.message||'Other devices signed out');}
+if(b?.hasAttribute('data-export')){const q={profile:db.from('profiles').select('*').eq('id',uid),orders:db.from('orders').select('*,order_items(*)').eq('user_id',uid),addresses:mine('addresses'),wishlist:mine('wishlist_items'),reviews:mine('reviews')},out={};
+for(const [n,x] of Object.entries(q)){const {data,error}=await x;if(error)return toast('Could not export your data');out[n]=data;}
+const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(out,null,2)],{type:'application/json'}));l.download='pocketmarket-my-data.json';l.click();}
+if(b?.hasAttribute('data-retry'))show();if(b?.dataset.del&&confirm('Remove this?')){const {data,error}=await db.from(b.dataset.del).delete().eq('id',b.dataset.id).eq('user_id',uid).select('id');toast(error?.message||(data?.length?'Removed':'Could not remove'));show();}};
+box.onsubmit=async e=>{e.preventDefault();const t=e.target.dataset.f,v=Object.fromEntries(new FormData(e.target)),id=e.target.dataset.id;
+if(t==='password'){if(v.password!==v.confirm)return toast('Error: passwords do not match');delete v.confirm;}
+if(t==='email'){const {error}=await db.auth.updateUser({email:v.email});return toast(error?error.message:'Check your email to confirm the change');}
+if(t==='review'){const {data,error}=await db.from('reviews').update({...v,rating:+v.rating}).eq('id',id).eq('user_id',uid).select('id');toast(error?.message||(data?.length?'Review updated':'Could not update this review'));if(data?.length)show();return;}
+const {error}=t==='password'?await db.auth.updateUser(v):t==='address'?id?await db.from('addresses').update(v).eq('id',id).eq('user_id',uid):await db.from('addresses').insert({...v,user_id:uid}):await db.from('profiles').update(v).eq('id',uid);
+toast(error?.message||'Saved');if(!error){if(t==='profile')Object.assign(profile||{},v);else show();}};
+document.querySelector('#logout').onclick=async()=>{if(!confirm('Log out of PocketMarket?'))return;await db.auth.signOut();location.href='index.html';};
+onhashchange=show;show();}
+export function adminMenu(){const g=document.querySelector('.admin-grid'),cards=[...g.children],nav=document.createElement('details');nav.className='dash-nav';nav.open=innerWidth>=800;
+nav.innerHTML='<summary>Admin menu</summary>'+cards.map((c,i)=>`<button data-i="${i}">${c.querySelector('h2')?.textContent}</button>`).join('')+'<a href="admin-orders.html">Order details and enquiries</a>';
+const wrap=document.createElement('div');wrap.className='dash';g.before(wrap);wrap.append(nav,g);
+const pick=i=>{cards.forEach((c,n)=>c.hidden=n!==i);nav.querySelectorAll('button').forEach((b,n)=>b.toggleAttribute('aria-current',n===i));if(innerWidth<800)nav.open=false};
+const find=document.createElement('input');find.type='search';find.placeholder='Search menu';find.setAttribute('aria-label','Search menu');find.oninput=()=>nav.querySelectorAll('button').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(find.value.toLowerCase()));nav.querySelector('summary').after(find);
+nav.onclick=e=>{if(e.target.dataset.i!==undefined)pick(+e.target.dataset.i)};pick(0);}

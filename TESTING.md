@@ -1,32 +1,14 @@
-# Verification report
+# Testing, 31 Dec 2026
+Tested (headless Chromium, local server imitating a GitHub project site, 360px and 1280px): unknown and nested URLs show the branded 404; /shop/ redirects to shop.html; about.html renders; signed-out account.html goes to sign-in; no horizontal overflow on those screens. JavaScript syntax checked.
+Not tested: the live GitHub site, any live Supabase data (blocked in the test machine), home/shop loaded state, error/retry screen, signed-in account menu, admin menu, signup, checkout, orders, uploads, 390px and tablet.
 
-## Static implementation completed
-- Reworked the mobile/desktop top navigation around the supplied PocketMarket logo.
-- Added expandable search with live suggestions against the loaded product catalogue and direct product navigation.
-- Added category image support, selected-category ordering and admin category creation/visibility controls.
-- Added scheduled banner fields, admin image/video upload controls, active/disabled management and video poster fallback.
-- Added real Supabase Google OAuth initiation, password visibility control and existing email/password/reset flows.
-- Added closed-by-default single-open footer accordions and updated contact links.
-- Standardized bottom-navigation icons, active state and route scroll-to-top behaviour.
-- Added own-account order lookup UI and secure RLS-based tracking Edge Function.
-- Added atomic server-side `#PM01-000001` order number sequence and admin-only banner media storage policies.
-- Preserved the existing checkout safety guard; no fake payment or unpaid order creation was added.
+## Done in this round
+404 and routing, loading and recovery screens, image fallback, account menu (new), admin section menu, old CityMart text in the logo fallback.
+## Not done
+Full admin module list, visual store editor, coupons, analytics, theme customizer, extra order statuses and returns, variants, privacy and terms pages, service worker, security audit.
+## Needs external credentials
+Online payments (Razorpay), email sending (Resend).
 
-## Environment-dependent / not verified here
-- Supabase SQL migrations have not been applied to the live project.
-- Google OAuth provider credentials and redirect allow-list must be configured by the project owner.
-- Payment gateway credentials, verified webhook and delivery fee configuration are not supplied; checkout intentionally remains disabled.
-- Live admin permissions, database policies, storage uploads, real orders and device browser flows require testing against the connected Supabase project.
-- JavaScript/JSX syntax was parsed successfully with the installed TypeScript compiler. `npm install` timed out because the package registry was not reachable in the execution window, so `npm run build` could not run (`vite` dependency was not installed). Run `npm install && npm run build` locally before deployment.
-
-## Homepage redesign validation status (2026-12-22)
-
-The source update includes a stock-aware inline cart selector and two-column mobile product grid. Automated production build and browser/device checks were not completed in the editing environment because dependency installation timed out. Run the checklist below on the configured project before deployment.
-
-```bash
-npm ci
-npm run build
-npm run dev -- --host 0.0.0.0
-```
-
-Check viewport widths 320, 360, 390, 430, tablet and desktop; verify live Supabase data, banner CTA/video/image, category filters, wishlist, inline cart quantity/stock limits, account, admin and checkout.
+## 2026-12-31
+Local Chromium, Supabase blocked: all HTML pages and one unknown URL at 360/390/768/1280 showed no page errors or horizontal overflow (index, shop, product, blog were still loading at 0.7s; rechecked at 360 after 23s). The later product.html network-error fix passed a syntax check only.
+Not tested: live Supabase, sign-in, cart with stock, checkout, admin, RLS, real Cloudflare hosting.

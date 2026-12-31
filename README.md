@@ -1,61 +1,35 @@
-# POCKETMARKET
+# PocketMarket
+- Customer-facing brand: PocketMarket.
+- Backend: the existing CityMart Supabase project, ref `hyymrfccsmsxqubfspwx`; database names unchanged.
+- Stack: static HTML, CSS and vanilla JavaScript (not yet React/Vite).
+- Config: `js/config.js` / `js/supabase.js` hold public client settings only. Never add a service-role key.
+- Deploy: upload the folder to any static host, or serve locally with `python -m http.server`.
+- Admin: sign in as an allowlisted owner, then open the button on the Account page.
 
-Responsive React + Vite marketplace frontend connected to the existing Supabase project `knlvomzivtzxyeubaszt` (ap-south-1).
+## Update 2 (partial)
+Done: cross-page fade via View Transitions (supported browsers only, pages still reload), live search with typo tolerance over up to 500 products, rotating placeholders, email-initial avatar, banner swipe/drag, category alignment, smaller wishlist button with fly animation, one open footer group, darker orange footer with white text, clear missing-photo placeholder, dark drawer header.
+Tested: JS syntax; 390px headless Chromium with stubbed data: typo search returned a result, one footer group open, category circles aligned, no page errors or horizontal scroll.
+Not tested: live Supabase, login/avatar, banner swipe, page transitions, other screen widths, ZIP on a device.
+Not done: React migration, video section, Store Editor, themes, entry animation, admin sidebar, Realtime, upload progress, account menu redesign, wishlist count badge, recent/popular searches.
+External credentials: none needed for the items above.
 
-## Quick start (Android Termux)
+## GitHub Pages
+Put these files at the ROOT of the publishing branch or folder (index.html and 404.html must not be inside a subfolder). Settings > Pages > Deploy from a branch. No build step or environment file.
+## Testing and status (31 Dec 2026)
+See TESTING.md.
 
-```bash
-pkg update -y && pkg upgrade -y
-pkg install nodejs-lts unzip -y
-unzip POCKETMARKET.zip
-cd POCKETMARKET
-cp .env.example .env
-nano .env
-npm install
-npm run dev -- --host 0.0.0.0
-```
-
-Open the local URL printed by Vite. For production:
-
-```bash
-npm run build
-npm run preview -- --host 0.0.0.0
-```
-
-## Environment
-
-Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in `.env`. The URL is already set to the existing project. Obtain a publishable key from Supabase Project Settings → API Keys. Only a publishable/anon key belongs in the browser. Never place a service-role/secret key in a `VITE_` variable.
-
-## Current implementation
-
-- Live catalogue/category/banner reads from existing Supabase tables.
-- Product details and product image paths from the `product-images` bucket.
-- Email/password signup, sign-in, reset email and sign-out.
-- Guest cart persisted in browser local storage; quantity changes are immediate.
-- Local wishlist, expandable live product search suggestions, category filtering and price sorting.
-- Responsive brand-led navbar, menu drawer, footer accordions and animated mobile bottom navigation.
-- Admin category image management and scheduled image/video banner controls.
-- Google OAuth launch through Supabase Auth (provider setup required).
-- Customer order history and secure own-account order tracking UI.
-- Admin route protected by checking the existing RLS-protected `admin_roles` table.
-- Admin product creation and image upload, order status updates, private supplier read view.
-- Responsive mobile layout and bottom navigation.
-
-## Not enabled yet
-
-The database currently has no product rows or order rows. It has seven categories. Checkout is intentionally not allowed to create an order yet: the current policies do not allow customer inserts into `orders`, there is no deployed order Edge Function, delivery-zone fees are not configured in this project schema, and no payment gateway credentials/webhook verification were supplied. The Edge Function in `supabase/functions/create-order` is a guarded scaffold that refuses to create fake orders or payments.
-
-Google sign-in depends on enabling/configuring the provider in Supabase Auth. Reviews, coupons, customer cross-account listing, full content editing and delivery management are not present in the inspected schema and are not represented as working features.
-
-## Brand assets
-
-`public/assets/logo/` contains the untouched original plus generated PNG presentations: primary-horizontal, icon-only, compact, light-background, dark-background-panel, favicon-source, admin-dashboard, mobile-app-icon, footer-logo and loading-screen. All are raster derivatives from the supplied logo; no hand-traced or vector SVG is claimed.
+## Cloudflare Pages
+Connect the GitHub repo. Framework: none. Build command: empty. Output directory: `/`. Serve from a domain root. No environment variables: the public Supabase URL and publishable key are in `js/config.js`. Never add a service-role key.
+Razorpay and Resend are not integrated. They will need RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET, RAZORPAY_WEBHOOK_SECRET and RESEND_API_KEY, kept as Supabase Edge Function secrets.
+The Privacy and Terms pages are drafts: review them before launch.
 
 
-## Homepage banner update
-Apply all SQL files in `supabase/migrations/` in numeric order before using category images, scheduled banners or order numbers. The migrations add optional columns, a unique atomic order-number sequence and admin-only media write policies to the existing public `product-images` bucket.
+## WIP2 completion pass (31 Dec 2026)
 
+Added an admin operations area using existing frontend-referenced tables: order-derived sales summary, review moderation, blog post create/edit/delete, and newsletter subscriber search/export. These features are protected by the existing `is_admin` gate and rely on the current Supabase RLS policies. The admin dashboard also retains product/category, banner, order and enquiry tools.
 
-## Local Supabase setup
+### Important release limitations
 
-Run `bash setup-env.sh` in Termux and enter your Supabase publishable/anon key when prompted. The script creates the ignored local `.env` file. Do not use a service-role or secret key in frontend environment variables. See `SETUP.md`.
+This ZIP is a tested code update, not a verified production launch. The live Supabase project could not be accessed from the build environment, so the new admin modules must be checked against the live table columns and RLS policies after deployment. In particular, the blog manager expects `blog_posts` fields `title`, `slug`, `excerpt`, `content`, `cover_image_url`, `status`, `published_at`, and `created_at`; the newsletter list expects `email` and `created_at`; review moderation expects `is_approved`.
+
+Not implemented as live features: persistent store-wide visual theme editor, customer default-address column, account deletion, read-state notification controls, returns/refunds workflow, coupon validation, Razorpay payment processing, Resend email delivery, or server-side automation. These require verified schema changes and/or provider secrets/Edge Functions. No fake UI has been added for them. See `DATABASE_REQUIREMENTS.md`.

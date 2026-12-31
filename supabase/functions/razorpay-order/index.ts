@@ -1,0 +1,25 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
+const env = (k: string) => Deno.env.get(k)!;
+const cors = { 'Access-Control-Allow-Origin': env('SITE_URL'), 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info' };
+const reply = (b: unknown, status = 200) => Response.json(b, { status, headers: cors });
+Deno.serve(async req => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  const user = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } });
+  const { data: auth } = await user.auth.getUser();
+  if (!auth.user) return reply({ error: 'Sign in required' }, 401);
+  const { order_id } = await req.json().catch(() => ({}));
+  const { data: order } = await user.from('orders').select('id,total_amount,status').eq('id', order_id).eq('user_id', auth.user.id).maybeSingle();
+  if (!order || String(order.status).toLowerCase() !== 'pending') return reply({ error: 'Order not payable' }, 400);
+  const admin = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'));
+  const { data: old, error: readError } = await admin.from('payments').select('razorpay_order_id,amount,status').eq('order_id', String(order.id)).maybeSingle();
+  if (readError) return reply({ error: 'Payment unavailable' }, 500);
+  if (old?.status === 'paid') return reply({ error: 'Already paid' }, 409);
+  if (old) return reply({ ...old, key_id: env('RAZORPAY_KEY_ID') });
+  const amount = Math.round(Number(order.total_amount) * 100);
+  const res = await fetch('https://api.razorpay.com/v1/orders', { method: 'POST', headers: { Authorization: 'Basic ' + btoa(env('RAZORPAY_KEY_ID') + ':' + env('RAZORPAY_KEY_SECRET')), 'Content-Type': 'application/json' }, body: JSON.stringify({ amount, currency: 'INR', receipt: String(order.id) }) });
+  if (!res.ok) return reply({ error: 'Payment provider error' }, 502);
+  const rz = await res.json();
+  const { error } = await admin.from('payments').insert({ order_id: String(order.id), razorpay_order_id: rz.id, amount });
+  if (error) return reply({ error: 'Please retry' }, 409);
+  return reply({ razorpay_order_id: rz.id, amount, key_id: env('RAZORPAY_KEY_ID') });
+});
